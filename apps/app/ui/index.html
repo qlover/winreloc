@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>winreloc</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <p class="product">winreloc</p>
+      <h1 id="crumb">正在读取用户目录</h1>
+    </div>
+    <div class="modes" role="tablist">
+      <button id="mode-quick" type="button" class="mode is-on">快速迁移</button>
+      <button id="mode-manual" type="button" class="mode">手动迁移</button>
+    </div>
+    <button id="back" type="button" class="ghost" hidden>返回上一层</button>
+  </header>
+  <main>
+    <p id="notice" class="notice" hidden></p>
+    <div id="table-wrap" class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="check"></th>
+            <th>目录名</th>
+            <th class="size">大小</th>
+            <th>标签</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p id="more-line" class="more" hidden></p>
+  </main>
+  <footer class="bottom">
+    <section class="drives" id="drives" aria-label="目标盘"></section>
+    <section class="actions">
+      <p id="summary">尚未勾选目录</p>
+      <p class="hint">开始前请退出仍占用这些目录的程序。开始后不要改动源目录和目标目录，也不要关闭窗口。</p>
+      <button id="start" type="button">开始迁移</button>
+    </section>
+  </footer>
+  <section id="progress" class="progress" hidden>
+    <h2>迁移进度</h2>
+    <ul id="jobs"></ul>
+  </section>
+  <script src="/app.js"></script>
+</body>
+</html>

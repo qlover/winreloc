@@ -1,0 +1,12 @@
+{
+  "name": "winreloc-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "winreloc 桌面窗口",
+  "scripts": {
+    "dev": "tauri dev"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

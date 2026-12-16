@@ -1,0 +1,39 @@
+{
+  "name": "winreloc",
+  "version": "0.1.0",
+  "description": "把 Windows 用户目录下的数据目录迁到其他盘，并在原路径留下 junction",
+  "bin": {
+    "winreloc": "dist/winreloc.js"
+  },
+  "files": [
+    "dist/winreloc.js",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "type-check": "tsc -p tsconfig.json --noEmit",
+    "test": "tsc -p tsconfig.test.json && node --test \"dist-test/test/**/*.test.js\"",
+    "start": "node dist/winreloc.js"
+  },
+  "engines": {
+    "node": ">=18.15"
+  },
+  "os": [
+    "win32"
+  ],
+  "keywords": [
+    "windows",
+    "junction",
+    "symlink",
+    "relocate",
+    "userprofile",
+    "disk-space"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "@winreloc/core": "workspace:*",
+    "@types/node": "^24.10.1",
+    "tsup": "^9.0.0",
+    "typescript": "^7.0.2"
+  }
+}

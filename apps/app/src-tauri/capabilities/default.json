@@ -1,0 +1,13 @@
+{
+  "identifier": "default",
+  "description": "winreloc main window",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "allow-drives",
+    "allow-list-dir",
+    "allow-measure-row",
+    "allow-start-move",
+    "allow-job-status"
+  ]
+}

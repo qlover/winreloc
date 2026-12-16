@@ -1,0 +1,23 @@
+{
+  "name": "@winreloc/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "扫描、空间检查和目录迁移，供命令行和窗口共用",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "node tools/generateLocales.mjs && tsc -p tsconfig.json",
+    "prepare": "node tools/generateLocales.mjs && tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@brain-toolkit/ts2locales": "^0.4.0",
+    "@types/node": "^24.10.1",
+    "typescript": "^7.0.2"
+  }
+}

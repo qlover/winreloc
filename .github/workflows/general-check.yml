@@ -30,12 +30,25 @@ jobs:
       - run: pnpm type-check
       - run: pnpm test
 
-  # 桌面程序使用 Windows API，只能在 Windows 上测试
+  # junction、磁盘查询和桌面程序都只能在 Windows 上测试
   desktop:
     if: ${{ !contains(github.event.pull_request.labels.*.name, 'CI-Release') }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.18.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test
 
       - uses: dtolnay/rust-toolchain@stable
 

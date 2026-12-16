@@ -16,7 +16,10 @@ const reporter: ProgressReporterInterface = {
   onPhase() {},
 }
 
-test('真实磁盘上复制 junction 不会带走目标内容', async () => {
+// junction 和 powershell 只存在于 Windows。Linux 上 path.win32 会把 /tmp 收成 \tmp。
+const windowsOnly = process.platform === 'win32' ? false : '仅在 Windows 上运行'
+
+test('真实磁盘上复制 junction 不会带走目标内容', { skip: windowsOnly }, async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'winreloc-junction-'))
   const gateway = new NodeFileSystemGateway()
   const walker = new DirectoryTreeWalker(gateway)
@@ -42,7 +45,7 @@ test('真实磁盘上复制 junction 不会带走目标内容', async () => {
   }
 })
 
-test('真实磁盘上同盘迁移后原路径是 junction', async () => {
+test('真实磁盘上同盘迁移后原路径是 junction', { skip: windowsOnly }, async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'winreloc-move-'))
   const gateway = new NodeFileSystemGateway()
   const walker = new DirectoryTreeWalker(gateway)
@@ -66,7 +69,7 @@ test('真实磁盘上同盘迁移后原路径是 junction', async () => {
   }
 })
 
-test('能列出本机固定磁盘', async () => {
+test('能列出本机固定磁盘', { skip: windowsOnly }, async () => {
   const drives = await new NodeDriveQuery().listFixedDrives()
   assert.ok(drives.some((drive) => drive.letter === 'C'))
   assert.ok(drives.every((drive) => /^[A-Z]$/.test(drive.letter)))

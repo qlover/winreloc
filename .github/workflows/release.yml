@@ -2,6 +2,20 @@ name: Release sub packages
 
 on:
   workflow_dispatch:
+    inputs:
+      compare_ref:
+        description: 对比起点。补发失败的发布时填写合并前的提交
+        required: false
+        type: string
+      increment:
+        description: 版本增量
+        required: true
+        default: patch
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
   pull_request:
     branches:
       - master
@@ -35,6 +49,7 @@ jobs:
           ref: master
           fetch-depth: 0
           fetch-tags: true
+          token: ${{ secrets.PAT_TOKEN }}
 
       - name: Config Git
         run: |
@@ -80,10 +95,15 @@ jobs:
       - name: Create release PR to master (manual)
         if: github.event_name == 'workflow_dispatch'
         run: |
-          pnpm exec fe-release -V \
-            -s master \
-            --workspaces.include-pending-since-last-tag \
+          ARGS=(
+            -V -s master -i "${{ inputs.increment }}"
+            --workspaces.include-pending-since-last-tag
             --changesetVersion.ignore-non-updated-packages
+          )
+          if [[ -n "${{ inputs.compare_ref }}" ]]; then
+            ARGS+=(--workspaces.compare-ref "${{ inputs.compare_ref }}")
+          fi
+          pnpm exec fe-release "${ARGS[@]}"
         env:
           GITHUB_TOKEN: ${{ secrets.PAT_TOKEN }}
           FE_RELEASE_BRANCH: master

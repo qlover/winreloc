@@ -166,7 +166,7 @@ importers:
 
   .: {}
 
-  apps/app:
+  apps/desktop:
     devDependencies:
       '@tauri-apps/cli':
         specifier: ^2

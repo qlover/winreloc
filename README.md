@@ -18,7 +18,7 @@ winreloc/
 │  └─ README.md              命令用法
 ├─ packages/core/            扫描、复制、junction
 │  └─ src/
-└─ apps/app/                 桌面窗口
+└─ apps/desktop/                 桌面窗口
    ├─ ui/                    窗口页面
    └─ src-tauri/             窗口里的迁移实现，编译出 exe
 ```
@@ -61,6 +61,6 @@ winreloc/
 
 `private` 为真，不发布。`main`、`types`、`exports` 告诉 Node 和 TypeScript 从 `dist` 加载编译结果。`prepare` 在安装依赖时生成文案并编译，这样命令行才能接着构建。
 
-### apps/app
+### apps/desktop
 
 `private` 为真，窗口程序不通过 npm 发布。`scripts.dev` 在开发时打开窗口。给别人用的是编译出的 `winreloc-app.exe`。

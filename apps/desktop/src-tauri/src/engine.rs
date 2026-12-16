@@ -125,6 +125,7 @@ pub struct Row {
     pub measured: bool,
     pub pending: bool,
     pub recommend: bool,
+    pub sensitive: bool,
 }
 
 #[derive(Serialize)]
@@ -956,6 +957,7 @@ fn to_row(item: &Item, profile: &str, will_measure: bool) -> Row {
             measured: false,
             pending: true,
             recommend: false,
+            sensitive: item.sensitive,
         };
     }
     let leaf = !blocked && !container && (!item.measured || item.size_capped) && !has_child_dir(&item.absolute);
@@ -988,6 +990,7 @@ fn to_row(item: &Item, profile: &str, will_measure: bool) -> Row {
         measured: item.measured,
         pending: false,
         recommend,
+        sensitive: item.sensitive,
     }
 }
 
@@ -1194,9 +1197,6 @@ pub fn list_page(path: Option<String>) -> Result<ListPage, String> {
         (items, false, parent, relative)
     };
     let defer_sizes = !crumb.eq_ignore_ascii_case("appdata");
-    if !defer_sizes {
-        warnings.push("这一层只列出子目录，没有统计大小，也不会整层迁移。请输入编号，或再输入下一层目录。".to_string());
-    }
     let rows = items
         .iter()
         .map(|item| {
@@ -1264,18 +1264,43 @@ struct Plan {
     assessment: Assessment,
 }
 
-pub fn move_selected(paths: &[String], letter: &str, publish: Arc<dyn Fn(Vec<JobSnapshot>) + Send + Sync>) -> Result<(), String> {
-    let profile = profile_path()?;
-    let letter = letter.trim().trim_end_matches([':', '\\', '/']);
-    if letter.len() != 1 || !letter.chars().next().unwrap_or(' ').is_ascii_alphabetic() {
-        return Err("目标必须是盘符（如 d:）或绝对路径".to_string());
+fn destination_root(profile: &str, raw: &str, drives: &[String]) -> Result<String, String> {
+    let trimmed = raw.trim().replace('/', "\\");
+    if trimmed.is_empty() {
+        return Err("先勾选目录，并选择目标位置".to_string());
     }
-    let letter = letter.to_ascii_uppercase();
-    let drives = winfs::list_fixed_drives().map_err(|error| io_text(&error))?;
-    if !drives.iter().any(|drive| drive.letter == letter) {
+    let bytes = trimmed.as_bytes();
+    let letter = if bytes.len() == 1 && bytes[0].is_ascii_alphabetic() {
+        (bytes[0] as char).to_ascii_uppercase().to_string()
+    } else if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+        (bytes[0] as char).to_ascii_uppercase().to_string()
+    } else {
+        return Err("目标必须是盘符（如 d:）或绝对路径".to_string());
+    };
+    if letter == "C" {
+        return Err("系统盘不能作为目标，请换一个盘".to_string());
+    }
+    if !drives.iter().any(|drive| drive.eq_ignore_ascii_case(&letter)) {
         return Err(fill("盘符 {letter}: 不是可用的固定磁盘", &[("letter", &letter)]));
     }
-    let root = user_root(&profile, &letter);
+    let path = if bytes.len() >= 3 && (bytes[2] == b'\\' || bytes[2] == b'/') {
+        normalize_path(&trimmed)
+    } else if bytes.len() <= 3 {
+        String::new()
+    } else {
+        return Err("目标必须是盘符（如 d:）或绝对路径".to_string());
+    };
+    if path.len() <= 3 {
+        return Ok(user_root(profile, &letter));
+    }
+    Ok(path)
+}
+
+pub fn move_selected(paths: &[String], destination: &str, publish: Arc<dyn Fn(Vec<JobSnapshot>) + Send + Sync>) -> Result<(), String> {
+    let profile = profile_path()?;
+    let drives = winfs::list_fixed_drives().map_err(|error| io_text(&error))?;
+    let letters: Vec<String> = drives.into_iter().map(|drive| drive.letter).collect();
+    let root = destination_root(&profile, destination, &letters)?;
     let board = Board::new(publish);
     let mut plans = Vec::new();
     for source in paths {
@@ -1433,7 +1458,7 @@ fn run_one(board: &Board, index: usize, plan: &Plan, reserved: bool, refund: &mu
 
 #[cfg(test)]
 mod tests {
-    use super::{is_temp, kind_container, kind_system, normalize_path, relative_to, same_path};
+    use super::{destination_root, is_temp, kind_container, kind_system, normalize_path, relative_to, same_path};
     use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -1444,6 +1469,18 @@ mod tests {
         assert_eq!(normalize_path(r"\\?\D:\Users\A"), r"D:\Users\A");
         assert!(same_path(r"D:\Users\A", r"d:\users\a"));
         assert_eq!(relative_to(r"D:\Users\A", r"D:\Users\A\AppData\Local"), r"AppData\Local");
+    }
+
+    #[test]
+    fn resolves_a_destination_root() {
+        let drives = vec!["C".to_string(), "D".to_string(), "E".to_string()];
+        assert_eq!(destination_root(r"C:\Users\Ada", "d", &drives).unwrap(), r"D:\Users\Ada");
+        assert_eq!(destination_root(r"C:\Users\Ada", r"D:\", &drives).unwrap(), r"D:\Users\Ada");
+        assert_eq!(destination_root(r"C:\Users\Ada", r"E:\Archive\winreloc", &drives).unwrap(), r"E:\Archive\winreloc");
+        assert!(destination_root(r"C:\Users\Ada", "C", &drives).is_err());
+        assert!(destination_root(r"C:\Users\Ada", r"C:\Archive", &drives).is_err());
+        assert!(destination_root(r"C:\Users\Ada", r"F:\Archive", &drives).is_err());
+        assert!(destination_root(r"C:\Users\Ada", "Archive", &drives).is_err());
     }
 
     #[test]

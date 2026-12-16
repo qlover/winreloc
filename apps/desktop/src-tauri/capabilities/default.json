@@ -7,6 +7,7 @@
     "allow-drives",
     "allow-list-dir",
     "allow-measure-row",
+    "allow-pick-folder",
     "allow-start-move",
     "allow-job-status"
   ]

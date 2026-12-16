@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>winreloc · 原型</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="./shared/tailwind.js"></script>
+  </head>
+  <body class="min-h-screen bg-desk font-sans text-ink antialiased">
+    <main class="mx-auto max-w-lg px-6 py-16">
+      <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">winreloc · 1.0 原型</p>
+      <h1 class="mt-3 text-3xl font-semibold tracking-tight">迁出用户目录</h1>
+      <p class="mt-3 text-sm leading-relaxed text-ink-2">
+        浏览器里看窗口长什么样。这些页面不连接程序，也不会搬动目录。定稿之后再放进桌面窗口。
+      </p>
+      <nav class="mt-10 space-y-3" aria-label="原型页面">
+        <a href="./pages/workbench.html#quick" class="flex items-center justify-between rounded-2xl bg-white px-5 py-4 shadow-sm ring-1 ring-black/5 transition hover:ring-brand/40">
+          <span>
+            <span class="block text-sm font-semibold">工作台</span>
+            <span class="mt-1 block text-xs text-ink-2">统计、复制、移动都写在原来的那一行上，完成后这一行收起</span>
+          </span>
+          <span class="text-ink-3" aria-hidden="true">→</span>
+        </a>
+      </nav>
+    </main>
+  </body>
+</html>

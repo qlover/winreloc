@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>winreloc</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="../shared/tailwind.js"></script>
+    <style>
+      :root, [data-theme="light"] {
+        --desk: #d5dbe3;
+        --canvas: #eef1f4;
+        --surface: #ffffff;
+        --ink: #1c2430;
+        --ink-2: #5d6b7c;
+        --ink-3: #8b97a6;
+        --line: #e2e6eb;
+        --line-soft: #eef1f4;
+        --brand: #1456c0;
+        --brand-soft: #e7f0ff;
+        --brand-ink: #0f47a1;
+        --on-brand: #ffffff;
+        --row: #f3f7fd;
+        --row-hover: #f4f7fb;
+        --fill: #d7e6ff;
+        --segment: #e7ebf0;
+        --chip: #f4f6f8;
+        --sensitive-bg: #fff4e0;
+        --sensitive-ink: #9a6700;
+        --ok: #0d7a45;
+        --pulse: #e2e6eb;
+        --mask: rgba(28, 36, 48, 0.35);
+        --scroll: #d5dbe3;
+        --shadow: 0 18px 50px rgba(28, 36, 48, 0.22);
+      }
+      [data-theme="dark"] {
+        --desk: #0e131a;
+        --canvas: #161c25;
+        --surface: #1d2530;
+        --ink: #e7edf4;
+        --ink-2: #a9b6c6;
+        --ink-3: #7e8c9e;
+        --line: #313b49;
+        --line-soft: #2a3442;
+        --brand: #8eb4ff;
+        --brand-soft: #243652;
+        --brand-ink: #c5d8ff;
+        --on-brand: #0c1420;
+        --row: #243044;
+        --row-hover: #2a3648;
+        --fill: #34598a;
+        --segment: #2a3340;
+        --chip: #2a3340;
+        --sensitive-bg: #3a2e1c;
+        --sensitive-ink: #e6b15c;
+        --ok: #7dcea0;
+        --pulse: #3a4452;
+        --mask: rgba(6, 10, 16, 0.62);
+        --scroll: #3a4452;
+        --shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+      }
+      html, body { height: 100%; }
+      .scroller { overscroll-behavior: none; overflow-x: hidden; }
+      .scroller::-webkit-scrollbar { width: 8px; }
+      .scroller::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 99px; }
+      .row-slot { max-height: 44px; overflow: hidden; }
+      .row-slot.is-leaving { animation: row-out 460ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+      @keyframes row-out {
+        0% { opacity: 1; max-height: 44px; }
+        40% { opacity: 0; max-height: 44px; }
+        100% { opacity: 0; max-height: 0; }
+      }
+    </style>
+  </head>
+  <body class="h-screen overflow-hidden bg-desk font-sans text-ink antialiased">
+    <div class="flex h-full flex-col">
+      <div class="flex shrink-0 flex-wrap items-center gap-2 px-4 py-2">
+        <span id="proto-label" class="text-[11px] font-medium tracking-wide text-ink-2">原型 · 不连接程序</span>
+        <nav id="states" class="flex flex-wrap gap-1" aria-label="原型状态"></nav>
+      </div>
+      <div class="min-h-0 flex-1 px-4 pb-4">
+        <div id="app" class="relative mx-auto flex h-full max-w-[1120px] flex-col overflow-hidden rounded-xl bg-canvas shadow-window ring-1 ring-black/5"></div>
+      </div>
+    </div>
+    <script>
+      const screens = [
+        ['quick', 'screenQuick'],
+        ['manual', 'screenManual'],
+        ['folder', 'screenFolder'],
+      ]
+
+      const messages = {
+        zh: {
+          prototype: '原型 · 不连接程序',
+          screenQuick: '工作台',
+          screenManual: '手动迁移',
+          screenFolder: '进入下一层',
+          title: '迁出用户目录',
+          quick: '快速迁移',
+          manual: '手动迁移',
+          back: '返回上一层',
+          colName: '目录',
+          colSize: '大小',
+          colStatus: '状态',
+          measuring: '统计中',
+          waiting: '等待',
+          migrating: '迁移中',
+          done: '完成',
+          recommend: '推荐',
+          sensitive: '敏感',
+          enter: '进入',
+          folderHint: '这一层要再进去才能选',
+          migratingName: '正在迁移 {name}',
+          finished: '已完成 {n} 个',
+          manualEmpty: '手动迁移只迁你勾选的目录',
+          picked: '已选 {n} 个 · {size}',
+          pending: ' · 还有 {n} 个正在统计',
+          free: '可用 {size}',
+          dest: '目标位置',
+          destTo: '将放到 {path}',
+          other: '其他位置',
+          otherHint: '自己指定目录',
+          pickTitle: '选择目标位置',
+          pickLead: '勾选的目录会按原来的相对路径放到这里。系统盘不能作为目标。',
+          pickPlaceholder: '例如 E:\\Archive',
+          pickUse: '使用此位置',
+          pickEmpty: '请填写完整路径，例如 E:\\Archive',
+          pickSystem: '这是系统盘上的位置，请换一个盘。',
+          start: '开始迁移',
+          busy: '迁移中',
+          confirmTitle: '确认迁移',
+          confirmLead: '将把下面 {n} 个目录迁到 {path}。',
+          confirmSteps: '先复制到目标盘，核对后删掉原目录，再在原位置留下 junction。',
+          confirmHint: '开始前请退出仍占用这些目录的程序。开始后不要改动源目录和目标目录，也不要关闭窗口。',
+          cancel: '取消',
+          confirmOk: '确认迁移',
+          lang: 'EN',
+          themeToDark: '暗色',
+          themeToLight: '浅色',
+        },
+        en: {
+          prototype: 'Prototype · not connected',
+          screenQuick: 'Workbench',
+          screenManual: 'Manual',
+          screenFolder: 'Open folder',
+          title: 'Move profile folders',
+          quick: 'Quick',
+          manual: 'Manual',
+          back: 'Back',
+          colName: 'Folder',
+          colSize: 'Size',
+          colStatus: 'Status',
+          measuring: 'Sizing',
+          waiting: 'Waiting',
+          migrating: 'Moving',
+          done: 'Done',
+          recommend: 'Suggested',
+          sensitive: 'Sensitive',
+          enter: 'Open',
+          folderHint: 'Open a folder here before choosing',
+          migratingName: 'Moving {name}',
+          finished: '{n} finished',
+          manualEmpty: 'Manual move includes only what you check',
+          picked: '{n} selected · {size}',
+          pending: ' · {n} still sizing',
+          free: '{size} free',
+          dest: 'Destination',
+          destTo: 'Goes to {path}',
+          other: 'Other folder',
+          otherHint: 'Choose a folder',
+          pickTitle: 'Choose a folder',
+          pickLead: 'Checked folders keep their relative path under this location. The system drive cannot be the destination.',
+          pickPlaceholder: 'For example E:\\Archive',
+          pickUse: 'Use this folder',
+          pickEmpty: 'Enter a full path, for example E:\\Archive',
+          pickSystem: 'That folder is on the system drive. Choose another drive.',
+          start: 'Start move',
+          busy: 'Moving',
+          confirmTitle: 'Confirm move',
+          confirmLead: 'Move these {n} folders to {path}.',
+          confirmSteps: 'Copy to the target drive, check the copy, delete the original, then leave a junction in its place.',
+          confirmHint: 'Close programs still using these folders. After it starts, do not change the source or the target, and do not close the window.',
+          cancel: 'Cancel',
+          confirmOk: 'Move',
+          lang: '中文',
+          themeToDark: 'Dark',
+          themeToLight: 'Light',
+        },
+      }
+
+      const folderRows = [
+        { id: 'local', name: 'Local', size: '—', gb: 0, tone: 'enter', phase: 'ready' },
+        { id: 'roaming', name: 'Roaming', size: '—', gb: 0, tone: 'enter', phase: 'ready' },
+        { id: 'locallow', name: 'LocalLow', size: '—', gb: 0, tone: 'enter', phase: 'ready' },
+      ]
+
+      const drives = [
+        { letter: 'D', free: '208 GB' },
+        { letter: 'E', free: '451 GB' },
+      ]
+
+      function freshRows() {
+        return [
+          { id: 'desktop', name: 'Desktop', size: '1.2 GB', gb: 1.2, tone: 'recommend', phase: 'ready' },
+          { id: 'documents', name: 'Documents', size: '4.8 GB', gb: 4.8, tone: 'recommend', phase: 'ready' },
+          { id: 'downloads', name: 'Downloads', size: '6.4 GB', gb: 6.4, tone: 'recommend', phase: 'measure' },
+          { id: 'pictures', name: 'Pictures', size: '820 MB', gb: 0.82, tone: 'recommend', phase: 'measure' },
+          { id: 'videos', name: 'Videos', size: '1.6 GB', gb: 1.6, tone: 'recommend', phase: 'measure' },
+          { id: 'music', name: 'Music', size: '0 B', gb: 0, tone: 'recommend', phase: 'measure' },
+          { id: 'docker', name: '.docker', size: '5.4 KB', gb: 0, tone: 'sensitive', phase: 'ready' },
+          { id: 'ssh', name: '.ssh', size: '18 KB', gb: 0, tone: 'sensitive', phase: 'measure' },
+          { id: 'appdata', name: 'AppData', size: '—', gb: 0, tone: 'enter', phase: 'ready' },
+        ]
+      }
+
+      const state = {
+        place: 'root',
+        mode: 'quick',
+        letter: 'D',
+        target: 'drive',
+        customPath: '',
+        customDraft: '',
+        picking: false,
+        pickError: '',
+        dialog: false,
+        moving: false,
+        doneCount: 0,
+        rows: freshRows(),
+        checks: {},
+        touched: {},
+        lang: localStorage.getItem('winreloc-lang') || 'zh',
+        theme: localStorage.getItem('winreloc-theme') || 'light',
+      }
+      let timers = []
+
+      function esc(value) {
+        return String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]))
+      }
+
+      function t(key, vars) {
+        const text = (messages[state.lang] || messages.zh)[key] || key
+        if (!vars) return text
+        return text.replace(/\{(\w+)\}/g, (_, name) => (vars[name] == null ? '' : vars[name]))
+      }
+
+      function applyChrome() {
+        document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : 'en'
+        document.documentElement.dataset.theme = state.theme
+        try {
+          localStorage.setItem('winreloc-lang', state.lang)
+          localStorage.setItem('winreloc-theme', state.theme)
+        } catch (error) {}
+      }
+
+      function later(fn, ms) {
+        const id = setTimeout(fn, ms)
+        timers.push(id)
+      }
+
+      function clearTimers() {
+        timers.forEach(clearTimeout)
+        timers = []
+      }
+
+      function currentRows() {
+        return state.place === 'folder' ? folderRows : state.rows
+      }
+
+      function pickedRows() {
+        return state.rows.filter((row) => state.checks[row.id] && row.phase !== 'leaving')
+      }
+
+      function formatSum(value) {
+        const rounded = Math.round(value * 10) / 10
+        return String(rounded).replace(/\.0$/, '')
+      }
+
+      function targetPath() {
+        if (state.target === 'custom') return state.customPath.replace(/[\\/]+$/, '')
+        return state.letter + ':\\Users\\Administrator'
+      }
+
+      function hasTarget() {
+        return state.target === 'custom' ? state.customPath.trim() !== '' : state.letter !== ''
+      }
+
+      function pathError(path) {
+        const value = path.trim()
+        if (!/^[a-zA-Z]:[\\/][^\\/]/.test(value)) return 'pickEmpty'
+        if (/^[cC]:/.test(value)) return 'pickSystem'
+        return ''
+      }
+
+      function summaryText() {
+        if (state.place === 'folder') return t('folderHint')
+        const active = state.rows.find((row) => row.phase === 'copy' || row.phase === 'move')
+        if (state.moving) {
+          return active ? t('migratingName', { name: active.name }) : t('finished', { n: state.doneCount })
+        }
+        const pending = state.rows.filter((row) => row.phase === 'measure').length
+        const picked = pickedRows()
+        if (state.mode === 'manual' && picked.length === 0) return t('manualEmpty')
+        const total = picked.reduce((sum, row) => sum + row.gb, 0)
+        const size = total === 0 ? '0 B' : formatSum(total) + ' GB'
+        const base = t('picked', { n: picked.length, size: size })
+        return pending ? base + t('pending', { n: pending }) : base
+      }
+
+      function canStart() {
+        if (state.moving || state.place === 'folder' || state.dialog) return false
+        const picked = pickedRows()
+        return hasTarget() && picked.length > 0 && picked.every((row) => row.phase === 'ready')
+      }
+
+      function statusHtml(row) {
+        if (row.phase === 'measure') return '<span class="text-xs text-ink-3">' + t('measuring') + '</span>'
+        if (row.phase === 'wait') return '<span class="text-xs text-ink-3">' + t('waiting') + '</span>'
+        if (row.phase === 'copy' || row.phase === 'move') return '<span class="text-xs font-medium text-brand">' + t('migrating') + '</span>'
+        if (row.phase === 'leaving') return '<span class="text-xs font-medium text-ok">' + t('done') + '</span>'
+        if (row.tone === 'recommend') return '<span class="inline-flex h-6 items-center rounded-full bg-brand-soft px-2 text-xs font-medium text-brand">' + t('recommend') + '</span>'
+        if (row.tone === 'sensitive') return '<span class="inline-flex h-6 items-center rounded-full bg-sensitive-soft px-2 text-xs font-medium text-sensitive">' + t('sensitive') + '</span>'
+        if (row.tone === 'enter') return '<span class="inline-flex h-6 items-center gap-1 rounded-full bg-chip px-2 text-xs font-medium text-ink-2">' + t('enter') + ' <span aria-hidden="true">›</span></span>'
+        return ''
+      }
+
+      function rowHtml(row) {
+        const leaving = row.phase === 'leaving' ? ' is-leaving' : ''
+        const busy = row.phase === 'copy' || row.phase === 'move' || row.phase === 'wait' || row.phase === 'leaving'
+        const tint = state.checks[row.id] && !leaving ? 'bg-row' : ''
+        if (row.tone === 'enter' && row.phase === 'ready') {
+          const act = row.id === 'appdata' && !state.moving ? 'data-act="open"' : ''
+          return '<div class="row-slot border-b border-line-soft last:border-0">'
+            + '<button type="button" ' + act + ' class="flex h-11 w-full items-center gap-3 px-3 text-left hover:bg-row-hover">'
+            + '<span class="w-5"></span>'
+            + '<span class="min-w-0 flex-1 truncate text-sm font-medium">' + row.name + '</span>'
+            + '<span class="w-24 text-right text-sm tabular-nums text-ink-3">' + row.size + '</span>'
+            + '<span class="flex min-w-[5.5rem] justify-end">' + statusHtml(row) + '</span>'
+            + '</button></div>'
+        }
+        const size = row.phase === 'measure'
+          ? '<span class="inline-block h-2 w-14 animate-pulse rounded-full bg-pulse"></span>'
+          : '<span class="text-sm tabular-nums text-ink-2">' + row.size + '</span>'
+        const box = row.phase === 'measure'
+          ? '<span class="w-5"></span>'
+          : '<input data-check="' + row.id + '" class="h-4 w-4 accent-brand" type="checkbox" ' + (state.checks[row.id] ? 'checked' : '') + (busy ? ' disabled' : '') + '>'
+        const filling = row.phase === 'copy' || row.phase === 'move' || row.phase === 'leaving'
+        const pct = row.phase === 'leaving' ? 100 : (row.pct || 0)
+        const fill = filling
+          ? ' style="background:linear-gradient(90deg,var(--fill) ' + pct + '%,var(--row) ' + pct + '%)"'
+          : ''
+        return '<div class="row-slot border-b border-line-soft last:border-0' + leaving + '">'
+          + '<label class="flex h-11 items-center gap-3 px-3 ' + (filling ? '' : tint) + '"' + fill + '>'
+          + box
+          + '<span class="min-w-0 flex-1 truncate text-sm font-medium">' + row.name + '</span>'
+          + '<span class="flex w-24 justify-end">' + size + '</span>'
+          + '<span class="flex min-w-[5.5rem] justify-end">' + statusHtml(row) + '</span>'
+          + '</label></div>'
+      }
+
+      function listHtml() {
+        const rows = currentRows()
+        return '<div class="sticky top-0 z-10 flex h-9 items-center gap-3 border-b border-line bg-surface px-3 text-xs font-medium text-ink-2">'
+          + '<span class="w-5"></span><span class="flex-1">' + t('colName') + '</span><span class="w-24 text-right">' + t('colSize') + '</span><span class="min-w-[5.5rem] text-right">' + t('colStatus') + '</span></div>'
+          + rows.map(rowHtml).join('')
+      }
+
+      function confirmHtml() {
+        if (!state.dialog) return ''
+        const picked = pickedRows()
+        const names = picked.map((row) => '<li class="border-b border-line-soft py-2 text-sm last:border-0">' + row.name + '</li>').join('')
+        return '<div class="absolute inset-0 z-20 grid place-items-center bg-mask p-6">'
+          + '<div class="flex max-h-[70%] w-[440px] flex-col overflow-hidden rounded-2xl bg-surface shadow-window">'
+          + '<div class="px-5 pt-5"><h2 class="text-base font-semibold">' + t('confirmTitle') + '</h2>'
+          + '<p class="mt-2 text-sm leading-6 text-ink-2">' + t('confirmLead', { n: picked.length, path: esc(targetPath()) }) + '</p>'
+          + '<p class="mt-1 text-sm leading-6 text-ink-2">' + t('confirmSteps') + '</p></div>'
+          + '<ul class="scroller max-h-40 overflow-y-auto px-5">' + names + '</ul>'
+          + '<p class="px-5 pt-3 text-xs leading-5 text-ink-2">' + t('confirmHint') + '</p>'
+          + '<div class="flex justify-end gap-2 px-5 py-4">'
+          + '<button type="button" data-act="cancel" class="h-9 rounded-lg px-3 text-sm font-medium text-brand hover:bg-brand-soft">' + t('cancel') + '</button>'
+          + '<button type="button" data-act="ok" class="h-9 rounded-lg bg-brand px-4 text-sm font-medium text-onbrand hover:bg-brand-ink">' + t('confirmOk') + '</button>'
+          + '</div></div></div>'
+      }
+
+      function pickHtml() {
+        if (!state.picking) return ''
+        const error = state.pickError ? '<p class="mt-2 text-xs leading-5 text-sensitive">' + t(state.pickError) + '</p>' : ''
+        return '<div class="absolute inset-0 z-20 grid place-items-center bg-mask p-6">'
+          + '<form data-act="pick-form" class="w-[440px] rounded-2xl bg-surface px-5 py-5 shadow-window">'
+          + '<h2 class="text-base font-semibold">' + t('pickTitle') + '</h2>'
+          + '<p class="mt-2 text-sm leading-6 text-ink-2">' + t('pickLead') + '</p>'
+          + '<input data-path class="mt-3 h-10 w-full rounded-lg border border-line bg-canvas px-3 font-mono text-sm text-ink outline-none focus:border-brand" placeholder="' + t('pickPlaceholder') + '" value="' + esc(state.customDraft) + '">'
+          + error
+          + '<div class="mt-4 flex justify-end gap-2">'
+          + '<button type="button" data-act="pick-cancel" class="h-9 rounded-lg px-3 text-sm font-medium text-brand hover:bg-brand-soft">' + t('cancel') + '</button>'
+          + '<button type="submit" data-act="pick-ok" class="h-9 rounded-lg bg-brand px-4 text-sm font-medium text-onbrand hover:bg-brand-ink">' + t('pickUse') + '</button>'
+          + '</div></form></div>'
+      }
+
+      function paint() {
+        applyChrome()
+        const path = state.place === 'folder' ? 'C:\\Users\\Administrator\\AppData' : 'C:\\Users\\Administrator'
+        const back = state.place === 'folder'
+          ? '<button type="button" data-act="back" class="h-8 rounded-lg px-2 text-sm text-brand hover:bg-brand-soft">' + t('back') + '</button>'
+          : ''
+        const quickOn = state.mode === 'quick' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2'
+        const manualOn = state.mode === 'manual' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2'
+        const startOn = canStart()
+        const startClass = startOn
+          ? 'bg-brand text-onbrand hover:bg-brand-ink'
+          : 'cursor-default bg-brand text-onbrand opacity-40'
+        const startLabel = state.moving ? t('busy') : t('start')
+        const themeLabel = state.theme === 'dark' ? t('themeToLight') : t('themeToDark')
+        const driveHtml = drives.map((drive) => {
+          const on = state.target === 'drive' && drive.letter === state.letter
+          const cls = on ? 'border-brand bg-brand-soft' : 'border-line bg-surface hover:border-ink-3'
+          return '<button type="button" data-act="drive" data-letter="' + drive.letter + '" class="rounded-xl border px-3 py-2 text-left ' + cls + '">'
+            + '<span class="block text-sm font-semibold">' + drive.letter + ':</span>'
+            + '<span class="mt-0.5 block text-xs text-ink-3">' + t('free', { size: drive.free }) + '</span></button>'
+        }).join('')
+        const customOn = state.target === 'custom'
+        const customCls = customOn ? 'border-brand bg-brand-soft' : 'border-line bg-surface hover:border-ink-3'
+        const customName = state.customPath ? esc(state.customPath.replace(/[\\/]+$/, '').split(/[\\/]/).pop()) : t('other')
+        const customSub = state.customPath ? esc(state.customPath) : t('otherHint')
+        const dest = esc(targetPath())
+        const current = state.place === 'folder' ? 'folder' : state.mode === 'manual' ? 'manual' : 'quick'
+
+        document.getElementById('proto-label').textContent = t('prototype')
+        document.getElementById('app').innerHTML = ''
+          + '<div class="flex h-10 shrink-0 items-center gap-2 border-b border-line bg-surface px-3">'
+          + '<span class="grid h-5 w-5 place-items-center rounded-md bg-brand text-[11px] font-semibold text-onbrand">W</span>'
+          + '<span class="text-[13px]">winreloc</span>'
+          + '<span class="ml-auto flex text-ink-2" aria-hidden="true"><span class="grid h-8 w-10 place-items-center">—</span><span class="grid h-8 w-10 place-items-center">□</span><span class="grid h-8 w-10 place-items-center">✕</span></span>'
+          + '</div>'
+          + '<header class="flex shrink-0 items-end justify-between gap-4 bg-surface px-5 pb-4 pt-3">'
+          + '<div><h1 class="text-lg font-semibold tracking-tight">' + t('title') + '</h1>'
+          + '<p class="mt-0.5 font-mono text-[13px] text-ink-2">' + path + '</p></div>'
+          + '<div class="flex items-center gap-2">' + back
+          + '<button type="button" data-act="lang" class="h-8 rounded-lg px-2 text-sm text-ink-2 hover:bg-segment">' + t('lang') + '</button>'
+          + '<button type="button" data-act="theme" class="h-8 rounded-lg px-2 text-sm text-ink-2 hover:bg-segment">' + themeLabel + '</button>'
+          + '<div class="flex rounded-lg bg-segment p-0.5">'
+          + '<button type="button" data-act="mode" data-mode="quick" class="h-8 rounded-md px-3 text-sm font-medium ' + quickOn + '">' + t('quick') + '</button>'
+          + '<button type="button" data-act="mode" data-mode="manual" class="h-8 rounded-md px-3 text-sm font-medium ' + manualOn + '">' + t('manual') + '</button>'
+          + '</div></div></header>'
+          + '<div class="flex min-h-0 flex-1 flex-col px-4 py-3">'
+          + '<div class="scroller min-h-0 flex-1 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-surface">' + listHtml() + '</div>'
+          + '</div>'
+          + '<footer class="flex shrink-0 flex-col gap-3 border-t border-line bg-surface px-4 py-3">'
+          + '<div class="flex items-baseline justify-between gap-3">'
+          + '<span class="text-xs font-medium text-ink-2">' + t('dest') + '</span>'
+          + '<span class="min-w-0 truncate font-mono text-xs text-ink-3" title="' + dest + '">' + t('destTo', { path: dest }) + '</span></div>'
+          + '<div class="grid grid-cols-3 gap-2">' + driveHtml
+          + '<button type="button" data-act="pick" class="min-w-0 rounded-xl border px-3 py-2 text-left ' + customCls + '">'
+          + '<span class="block truncate text-sm font-semibold">' + customName + '</span>'
+          + '<span class="mt-0.5 block truncate text-xs text-ink-3' + (state.customPath ? ' font-mono' : '') + '">' + customSub + '</span>'
+          + '</button></div>'
+          + '<div class="flex items-center justify-between gap-4">'
+          + '<p class="text-sm text-ink-2">' + summaryText() + '</p>'
+          + '<button type="button" data-act="start" class="h-10 shrink-0 rounded-lg px-4 text-sm font-medium ' + startClass + '" ' + (startOn ? '' : 'disabled') + '>' + startLabel + '</button>'
+          + '</div></footer>'
+          + confirmHtml()
+          + pickHtml()
+
+        if (state.picking) {
+          const input = document.querySelector('[data-path]')
+          if (input) input.focus()
+        }
+
+        document.getElementById('states').innerHTML = screens.map(([id, label]) => {
+          const on = id === current
+          const cls = on ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:bg-surface/70'
+          return '<button type="button" data-screen="' + id + '" class="rounded-full px-2.5 py-1 text-xs font-medium ' + cls + '">' + t(label) + '</button>'
+        }).join('')
+      }
+
+      function armMeasures() {
+        state.rows.filter((row) => row.phase === 'measure').forEach((row, index) => {
+          later(() => {
+            if (row.phase !== 'measure') return
+            row.phase = 'ready'
+            if (state.mode === 'quick' && row.tone === 'recommend' && !state.touched[row.id] && !state.moving) {
+              state.checks[row.id] = true
+            }
+            if (!state.picking && !state.rows.some((item) => item.phase === 'leaving')) paint()
+          }, 900 + index * 800)
+        })
+      }
+
+      function resetRoot(mode) {
+        clearTimers()
+        state.place = 'root'
+        state.mode = mode
+        state.dialog = false
+        state.picking = false
+        state.pickError = ''
+        state.moving = false
+        state.doneCount = 0
+        state.rows = freshRows()
+        state.checks = {}
+        state.touched = {}
+        if (mode === 'quick') {
+          for (const row of state.rows) {
+            if (row.phase === 'ready' && row.tone === 'recommend') state.checks[row.id] = true
+          }
+        }
+        armMeasures()
+        paint()
+      }
+
+      function stepMove() {
+        const active = state.rows.find((row) => row.phase === 'copy' || row.phase === 'move')
+        if (!active) {
+          const next = state.rows.find((row) => row.phase === 'wait')
+          if (!next) {
+            state.moving = false
+            paint()
+            return
+          }
+          next.phase = /^[cC]:/.test(targetPath()) ? 'move' : 'copy'
+          next.pct = 12
+          paint()
+          later(stepMove, 320)
+          return
+        }
+        active.pct = Math.min(100, active.pct + 22)
+        if (active.pct >= 100) {
+          active.phase = 'leaving'
+          paint()
+          later(() => {
+            state.rows = state.rows.filter((row) => row !== active)
+            delete state.checks[active.id]
+            state.doneCount += 1
+            stepMove()
+          }, 460)
+          return
+        }
+        paint()
+        later(stepMove, 320)
+      }
+
+      function beginMove() {
+        state.dialog = false
+        state.moving = true
+        for (const row of state.rows) {
+          if (state.checks[row.id] && row.phase === 'ready') row.phase = 'wait'
+        }
+        stepMove()
+      }
+
+      function go(name) {
+        const next = '#' + name
+        if (location.hash === next) applyFromHash()
+        else location.hash = next
+      }
+
+      function applyFromHash() {
+        const name = (location.hash || '#quick').slice(1)
+        if (name === 'folder') {
+          state.place = 'folder'
+          state.dialog = false
+          paint()
+          return
+        }
+        resetRoot(name === 'manual' ? 'manual' : 'quick')
+      }
+
+      document.getElementById('states').addEventListener('click', (event) => {
+        const button = event.target.closest('[data-screen]')
+        if (button) go(button.dataset.screen)
+      })
+
+      document.getElementById('app').addEventListener('click', (event) => {
+        const button = event.target.closest('[data-act]')
+        if (!button) return
+        const act = button.dataset.act
+        if (act === 'lang') {
+          state.lang = state.lang === 'zh' ? 'en' : 'zh'
+          paint()
+        } else if (act === 'theme') {
+          state.theme = state.theme === 'dark' ? 'light' : 'dark'
+          paint()
+        } else if (act === 'mode') go(button.dataset.mode === 'manual' ? 'manual' : 'quick')
+        else if (act === 'drive' && !state.moving) {
+          state.target = 'drive'
+          state.letter = button.dataset.letter
+          paint()
+        } else if (act === 'pick' && !state.moving && !state.dialog) {
+          state.picking = true
+          state.customDraft = state.customPath
+          state.pickError = ''
+          paint()
+        } else if (act === 'pick-cancel') {
+          state.picking = false
+          state.pickError = ''
+          paint()
+        } else if (act === 'open') go('folder')
+        else if (act === 'back') {
+          state.place = 'root'
+          history.replaceState(null, '', state.mode === 'manual' ? '#manual' : '#quick')
+          paint()
+        }
+        else if (act === 'start' && canStart()) {
+          state.dialog = true
+          paint()
+        } else if (act === 'cancel') {
+          state.dialog = false
+          paint()
+        } else if (act === 'ok') beginMove()
+      })
+
+      document.getElementById('app').addEventListener('submit', (event) => {
+        const form = event.target.closest('[data-act="pick-form"]')
+        if (!form) return
+        event.preventDefault()
+        const input = form.querySelector('[data-path]')
+        const draft = input ? input.value : state.customDraft
+        state.customDraft = draft
+        const error = pathError(draft)
+        if (error) {
+          state.pickError = error
+          paint()
+          return
+        }
+        state.customPath = draft.trim().replace(/[\\/]+$/, '')
+        state.target = 'custom'
+        state.picking = false
+        state.pickError = ''
+        paint()
+      })
+
+      document.getElementById('app').addEventListener('input', (event) => {
+        const input = event.target.closest('[data-path]')
+        if (!input) return
+        state.customDraft = input.value
+        if (state.pickError) {
+          state.pickError = ''
+          const note = input.parentElement.querySelector('p.text-sensitive')
+          if (note) note.remove()
+        }
+      })
+
+      document.getElementById('app').addEventListener('change', (event) => {
+        const input = event.target.closest('[data-check]')
+        if (!input || state.moving) return
+        state.checks[input.dataset.check] = input.checked
+        state.touched[input.dataset.check] = true
+        paint()
+      })
+
+      window.addEventListener('hashchange', applyFromHash)
+      applyFromHash()
+
+    </script>
+  </body>
+</html>

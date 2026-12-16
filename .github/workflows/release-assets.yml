@@ -1,0 +1,52 @@
+name: Attach Windows executable
+
+on:
+  push:
+    tags:
+      - "winreloc-app@*"
+
+jobs:
+  upload-exe:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.18.0
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build the window executable
+        working-directory: apps/desktop
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = $tag.Substring($tag.LastIndexOf("@") + 1)
+          @{ version = $version } | ConvertTo-Json | Set-Content -Encoding ascii .tauri-version.json
+          pnpm exec tauri build --no-bundle --config .tauri-version.json
+
+      - name: Upload the executable to this release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          Copy-Item apps/desktop/src-tauri/target/release/winreloc-app.exe winreloc-x64.exe
+          for ($try = 1; $try -le 30; $try++) {
+            gh release upload $tag winreloc-x64.exe --clobber
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Start-Sleep -Seconds 10
+          }
+          exit 1

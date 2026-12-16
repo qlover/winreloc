@@ -47,6 +47,18 @@
     <h2>迁移进度</h2>
     <ul id="jobs"></ul>
   </section>
+  <section id="confirm" class="confirm" hidden>
+    <div class="confirm-card">
+      <h2>确认迁移</h2>
+      <p id="confirm-text"></p>
+      <ul id="confirm-list"></ul>
+      <p class="hint">开始前请退出仍占用这些目录的程序。开始后不要改动源目录和目标目录，也不要关闭窗口。</p>
+      <div class="confirm-actions">
+        <button id="confirm-cancel" type="button" class="ghost">取消</button>
+        <button id="confirm-ok" type="button">确认迁移</button>
+      </div>
+    </div>
+  </section>
   <script src="/app.js"></script>
 </body>
 </html>

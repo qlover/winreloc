@@ -149,6 +149,10 @@ button {
   background: rgba(28, 36, 48, 0.35);
 }
 
+.confirm[hidden] {
+  display: none;
+}
+
 .confirm-card {
   width: min(520px, 100%);
   max-height: min(70vh, 640px);

@@ -1,5 +1,13 @@
 # winreloc-app
 
+## 0.1.2
+
+### Patch Changes
+
+#### 🐞 Bug Fixes
+
+- 确认框隐藏后不再盖住目录列表 ([728c741](https://github.com/qlover/winreloc/commit/728c7415709c507f289ce0517587bf691e6ecf8d)) ([#5](https://github.com/qlover/winreloc/pull/5))
+
 ## 0.1.1
 
 ### Patch Changes

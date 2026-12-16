@@ -1,0 +1,57 @@
+name: General check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # 发布 PR 已由 release.yml 跑过同样的检查
+  check:
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'CI-Release') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.18.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm type-check
+      - run: pnpm test
+
+  # junction、磁盘查询和桌面程序都只能在 Windows 上测试
+  desktop:
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'CI-Release') }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.18.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Test the desktop library
+        working-directory: apps/desktop/src-tauri
+        run: cargo test --lib

@@ -30,6 +30,14 @@
     "disk-space"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qlover/winreloc.git",
+    "directory": "packages/cli"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "devDependencies": {
     "@winreloc/core": "workspace:*",
     "@types/node": "^24.10.1",

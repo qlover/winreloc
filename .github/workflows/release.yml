@@ -1,0 +1,145 @@
+name: Release sub packages
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - master
+    types:
+      - closed
+    paths:
+      - packages/**
+      - apps/**
+
+concurrency:
+  group: release-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  # 带 preRelease 的功能 PR 合并进 master 后，生成 release/* 并打开发布 PR
+  create-release-pr:
+    if: |
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event.pull_request.merged == true &&
+        github.event.pull_request.base.ref == 'master' &&
+        !startsWith(github.event.pull_request.head.ref, 'release/') &&
+        contains(github.event.pull_request.labels.*.name, 'preRelease')
+      )
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Config Git
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.18.0
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm type-check
+      - run: pnpm test
+
+      - name: Create release PR to master
+        if: github.event_name == 'pull_request'
+        run: |
+          INCREMENT=patch
+          if [[ "${{ contains(github.event.pull_request.labels.*.name, 'increment:major') }}" == "true" ]]; then
+            INCREMENT=major
+          elif [[ "${{ contains(github.event.pull_request.labels.*.name, 'increment:minor') }}" == "true" ]]; then
+            INCREMENT=minor
+          fi
+          echo "Using version increment: $INCREMENT"
+          pnpm exec fe-release -V \
+            -s master \
+            -i "$INCREMENT" \
+            --workspaces.compare-ref "${{ github.event.pull_request.base.sha }}" \
+            --workspaces.include-pending-since-last-tag \
+            --changesetVersion.ignore-non-updated-packages
+        env:
+          GITHUB_TOKEN: ${{ secrets.PAT_TOKEN }}
+          FE_RELEASE_BRANCH: master
+
+      - name: Create release PR to master (manual)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          pnpm exec fe-release -V \
+            -s master \
+            --workspaces.include-pending-since-last-tag \
+            --changesetVersion.ignore-non-updated-packages
+        env:
+          GITHUB_TOKEN: ${{ secrets.PAT_TOKEN }}
+          FE_RELEASE_BRANCH: master
+
+  # release/* 合并进 master 后发布 npm，并创建 GitHub Release
+  publish:
+    if: |
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.base.ref == 'master' &&
+      startsWith(github.event.pull_request.head.ref, 'release/') &&
+      contains(github.event.pull_request.labels.*.name, 'CI-Release')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          token: ${{ secrets.PAT_TOKEN }}
+
+      - name: Config Git
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.18.0
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - name: Upgrade npm for Trusted Publishing
+        run: npm install -g npm@11.15.0
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm type-check
+      - run: pnpm test
+
+      - name: Create tag and publish
+        run: |
+          pnpm exec fe-release -V \
+            --workspaces.compare-ref "${{ github.event.pull_request.base.sha }}" \
+            --changesetVersion.skip-changeset \
+            --changesetVersion.mode publish \
+            --changesetVersion.use-trusted-publishing \
+            --github.mode createRelease
+        env:
+          GITHUB_TOKEN: ${{ secrets.PAT_TOKEN }}
+          FE_RELEASE_BRANCH: master

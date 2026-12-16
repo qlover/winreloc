@@ -139,3 +139,26 @@ button {
 .progress li { margin: 6px 0; }
 
 .empty { padding: 28px; color: #5d6b7c; }
+
+.confirm {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(28, 36, 48, 0.35);
+}
+
+.confirm-card {
+  width: min(520px, 100%);
+  max-height: min(70vh, 640px);
+  overflow: auto;
+  padding: 22px 24px;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.confirm-card h2 { margin: 0 0 8px; font-size: 18px; }
+.confirm-card ul { margin: 8px 0 12px; padding-left: 18px; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
+#confirm-ok { background: #1456c0; color: #fff; }

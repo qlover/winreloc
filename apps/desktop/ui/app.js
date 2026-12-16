@@ -8,6 +8,10 @@ const summaryEl = document.querySelector('#summary')
 const startEl = document.querySelector('#start')
 const progressEl = document.querySelector('#progress')
 const jobsEl = document.querySelector('#jobs')
+const confirmEl = document.querySelector('#confirm')
+const confirmTextEl = document.querySelector('#confirm-text')
+const confirmListEl = document.querySelector('#confirm-list')
+const confirmOkEl = document.querySelector('#confirm-ok')
 const modeQuickEl = document.querySelector('#mode-quick')
 const modeManualEl = document.querySelector('#mode-manual')
 
@@ -93,10 +97,16 @@ function renderRows() {
     : ''
 }
 
+function rowIsVisible(row) {
+  if (state.showAll) return true
+  const index = state.rows.indexOf(row)
+  return index >= 0 && index < previewLimit
+}
+
 function applyModeChecks() {
   for (const row of state.rows) {
     if (state.touched.has(row.path)) continue
-    row.checked = state.mode === 'quick' && row.recommend === true
+    row.checked = state.mode === 'quick' && row.recommend === true && rowIsVisible(row)
   }
 }
 
@@ -118,7 +128,13 @@ function renderSummary() {
       ? `手动迁移只迁移你勾选的目录。${waiting}`
       : `手动迁移已勾选 ${picked.length} 个，合计 ${formatRough(bytes)}。${waiting}`
   }
-  startEl.disabled = picked.length === 0 || state.letter === ''
+  const hidden = state.showAll ? 0 : Math.max(0, state.rows.length - previewLimit)
+  const folded = hidden > 0 && state.mode === 'quick'
+    ? `还有 ${hidden} 个目录没展开，展开后才会勾选其中的推荐目录。`
+    : ''
+  const waitingSize = picked.some((row) => row.pending || row.measured === false)
+  startEl.disabled = picked.length === 0 || state.letter === '' || waitingSize
+  if (folded) summaryEl.textContent = `${summaryEl.textContent}${folded}`
 }
 
 async function fillSizes(token, rows) {
@@ -135,7 +151,9 @@ async function fillSizes(token, rows) {
         if (!current) continue
         const keep = state.touched.has(current.path) ? current.checked : undefined
         Object.assign(current, update)
-        current.checked = keep !== undefined ? keep : state.mode === 'quick' && update.recommend === true
+        current.checked = keep !== undefined
+          ? keep
+          : state.mode === 'quick' && update.recommend === true && rowIsVisible(current)
         renderRows()
         renderSummary()
       } catch (error) {
@@ -203,7 +221,9 @@ document.body.addEventListener('click', (event) => {
   }
   if (event.target.id === 'show-rest') {
     state.showAll = true
+    applyModeChecks()
     renderRows()
+    renderSummary()
   }
 })
 
@@ -231,19 +251,47 @@ backEl.addEventListener('click', () => {
 modeQuickEl.addEventListener('click', () => setMode('quick'))
 modeManualEl.addEventListener('click', () => setMode('manual'))
 
-startEl.addEventListener('click', async () => {
-  const paths = state.rows.filter((row) => row.checked).map((row) => row.path)
+function pickedRows() {
+  return state.rows.filter((row) => row.checked)
+}
+
+function openConfirm() {
+  const picked = pickedRows()
+  if (picked.length === 0 || state.letter === '' || startEl.disabled) return
+  confirmOkEl.disabled = false
+  confirmTextEl.textContent = `将把下面 ${picked.length} 个目录迁到 ${state.letter}:，原位置会留下 junction。`
+  confirmListEl.innerHTML = picked.map((row) => `<li>${escapeHtml(row.name)}</li>`).join('')
+  confirmEl.hidden = false
+}
+
+async function beginMove() {
+  const paths = pickedRows().map((row) => row.path)
+  confirmEl.hidden = true
   startEl.disabled = true
+  confirmOkEl.disabled = true
   try {
     await invoke('start_move', { paths, letter: state.letter })
   } catch (error) {
     noticeEl.hidden = false
     noticeEl.textContent = errorMessage(error)
+    confirmOkEl.disabled = false
     renderSummary()
     return
   }
   progressEl.hidden = false
   pollJobs()
+}
+
+startEl.addEventListener('click', () => {
+  openConfirm()
+})
+
+document.querySelector('#confirm-cancel').addEventListener('click', () => {
+  confirmEl.hidden = true
+})
+
+confirmOkEl.addEventListener('click', () => {
+  void beginMove()
 })
 
 function errorMessage(error) {

@@ -1,6 +1,6 @@
 {
   "name": "winreloc",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "把 Windows 用户目录下的数据目录迁到其他盘，并在原路径留下 junction",
   "bin": {
     "winreloc": "dist/winreloc.js"

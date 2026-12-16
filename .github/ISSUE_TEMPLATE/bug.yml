@@ -1,0 +1,52 @@
+name: 问题反馈
+description: 命令行或桌面窗口的迁移结果不符合预期
+body:
+  - type: dropdown
+    id: surface
+    attributes:
+      label: 使用方式
+      options:
+        - 命令行
+        - 桌面窗口
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows 版本
+      placeholder: Windows 11 24H2
+    validations:
+      required: true
+  - type: textarea
+    id: paths
+    attributes:
+      label: 源目录和目标盘
+      description: 写出要迁走的目录，以及选中的目标盘。
+      placeholder: |
+        源目录：C:\Users\me\AppData\Local\Example
+        目标盘：D
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际现象
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 操作步骤
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: 补充
+      description: 报错原文或窗口截图。

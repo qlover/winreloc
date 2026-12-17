@@ -1,5 +1,13 @@
 # winreloc-app
 
+## 0.1.3
+
+### Patch Changes
+
+#### ✨ Features
+
+- 把桌面窗口改成迁移工作台 ([a67ae56](https://github.com/qlover/winreloc/commit/a67ae56addf9aab89a17d441ce9bb18750e77bb5)) ([#7](https://github.com/qlover/winreloc/pull/7))
+
 ## 0.1.2
 
 ### Patch Changes

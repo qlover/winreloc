@@ -372,3 +372,69 @@ pub fn is_busy(error: &io::Error) -> bool {
 pub fn is_disk_full(error: &io::Error) -> bool {
     matches!(error.raw_os_error(), Some(112) | Some(39))
 }
+
+pub fn browse_folder(title: &str) -> io::Result<Option<String>> {
+    use std::ffi::c_void;
+
+    const BIF_RETURNONLYFSDIRS: u32 = 0x1;
+    const BIF_EDITBOX: u32 = 0x10;
+    const BIF_NEWDIALOGSTYLE: u32 = 0x40;
+    const COINIT_APARTMENTTHREADED: u32 = 0x2;
+
+    #[repr(C)]
+    struct BrowseInfoW {
+        hwnd_owner: isize,
+        pidl_root: *mut c_void,
+        display_name: *mut u16,
+        title: *const u16,
+        flags: u32,
+        callback: isize,
+        param: isize,
+        image: i32,
+    }
+
+    #[link(name = "shell32")]
+    extern "system" {
+        fn SHBrowseForFolderW(info: *mut BrowseInfoW) -> *mut c_void;
+        fn SHGetPathFromIDListW(pidl: *const c_void, path: *mut u16) -> i32;
+    }
+    #[link(name = "ole32")]
+    extern "system" {
+        fn CoInitializeEx(reserved: *mut c_void, coinit: u32) -> i32;
+        fn CoUninitialize();
+        fn CoTaskMemFree(block: *mut c_void);
+    }
+
+    let hr = unsafe { CoInitializeEx(std::ptr::null_mut(), COINIT_APARTMENTTHREADED) };
+    let cleanup = hr == 0;
+    let title_wide: Vec<u16> = std::ffi::OsStr::new(title).encode_wide().chain(std::iter::once(0)).collect();
+    let mut display = vec![0_u16; 260];
+    let mut info = BrowseInfoW {
+        hwnd_owner: 0,
+        pidl_root: std::ptr::null_mut(),
+        display_name: display.as_mut_ptr(),
+        title: title_wide.as_ptr(),
+        flags: BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE | BIF_EDITBOX,
+        callback: 0,
+        param: 0,
+        image: 0,
+    };
+    let pidl = unsafe { SHBrowseForFolderW(&mut info) };
+    let result = if pidl.is_null() {
+        Ok(None)
+    } else {
+        let mut path = vec![0_u16; 32768];
+        let ok = unsafe { SHGetPathFromIDListW(pidl, path.as_mut_ptr()) };
+        unsafe { CoTaskMemFree(pidl) };
+        if ok == 0 {
+            Err(io::Error::last_os_error())
+        } else {
+            let end = path.iter().position(|unit| *unit == 0).unwrap_or(path.len());
+            Ok(Some(String::from_utf16_lossy(&path[..end])))
+        }
+    };
+    if cleanup {
+        unsafe { CoUninitialize() };
+    }
+    result
+}

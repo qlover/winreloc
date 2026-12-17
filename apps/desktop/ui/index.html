@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,57 +7,65 @@
   <link rel="stylesheet" href="/app.css">
 </head>
 <body>
-  <header class="top">
-    <div>
-      <p class="product">winreloc</p>
-      <h1 id="crumb">正在读取用户目录</h1>
-    </div>
-    <div class="modes" role="tablist">
-      <button id="mode-quick" type="button" class="mode is-on">快速迁移</button>
-      <button id="mode-manual" type="button" class="mode">手动迁移</button>
-    </div>
-    <button id="back" type="button" class="ghost" hidden>返回上一层</button>
-  </header>
-  <main>
-    <p id="notice" class="notice" hidden></p>
-    <div id="table-wrap" class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th class="check"></th>
-            <th>目录名</th>
-            <th class="size">大小</th>
-            <th>标签</th>
-          </tr>
-        </thead>
-        <tbody id="rows"></tbody>
-      </table>
-    </div>
-    <p id="more-line" class="more" hidden></p>
-  </main>
-  <footer class="bottom">
-    <section class="drives" id="drives" aria-label="目标盘"></section>
-    <section class="actions">
-      <p id="summary">尚未勾选目录</p>
-      <p class="hint">开始前请退出仍占用这些目录的程序。开始后不要改动源目录和目标目录，也不要关闭窗口。</p>
-      <button id="start" type="button">开始迁移</button>
-    </section>
-  </footer>
-  <section id="progress" class="progress" hidden>
-    <h2>迁移进度</h2>
-    <ul id="jobs"></ul>
-  </section>
-  <section id="confirm" class="confirm" hidden>
-    <div class="confirm-card">
-      <h2>确认迁移</h2>
-      <p id="confirm-text"></p>
-      <ul id="confirm-list"></ul>
-      <p class="hint">开始前请退出仍占用这些目录的程序。开始后不要改动源目录和目标目录，也不要关闭窗口。</p>
-      <div class="confirm-actions">
-        <button id="confirm-cancel" type="button" class="ghost">取消</button>
-        <button id="confirm-ok" type="button">确认迁移</button>
+  <div class="window">
+    <header class="top">
+      <div class="title-block">
+        <h1 id="title">迁出用户目录</h1>
+        <p id="crumb" class="path"></p>
+      </div>
+      <div class="tools">
+        <button id="back" type="button" class="text-button" hidden>返回上一层</button>
+        <button id="lang" type="button" class="text-button">EN</button>
+        <button id="theme" type="button" class="text-button">暗色</button>
+        <div class="segment" role="tablist">
+          <button id="mode-quick" type="button" class="segment-button is-on">快速迁移</button>
+          <button id="mode-manual" type="button" class="segment-button">手动迁移</button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <p id="notice" class="notice" hidden></p>
+      <div id="list" class="list scroller"></div>
+    </main>
+    <footer class="bottom">
+      <div class="dest-head">
+        <span id="dest-label" class="dest-label">目标位置</span>
+        <span id="dest-path" class="dest-path"></span>
+      </div>
+      <div id="drives" class="drive-grid"></div>
+      <div class="foot-row">
+        <p id="summary"></p>
+        <button id="start" type="button" disabled>开始迁移</button>
+      </div>
+    </footer>
+  </div>
+  <section id="confirm" class="mask" hidden>
+    <div class="card">
+      <h2 id="confirm-title">确认迁移</h2>
+      <p id="confirm-lead"></p>
+      <p id="confirm-steps"></p>
+      <ul id="confirm-list" class="scroller"></ul>
+      <p id="confirm-hint" class="hint"></p>
+      <div class="card-actions">
+        <button id="confirm-cancel" type="button" class="text-button">取消</button>
+        <button id="confirm-ok" type="button" class="primary">确认迁移</button>
       </div>
     </div>
+  </section>
+  <section id="picker" class="mask" hidden>
+    <form id="pick-form" class="card">
+      <h2 id="pick-title">选择目标位置</h2>
+      <p id="pick-lead"></p>
+      <div class="pick-row">
+        <input id="pick-path" class="path-input" spellcheck="false">
+        <button id="pick-browse" type="button" class="text-button">浏览</button>
+      </div>
+      <p id="pick-error" class="hint danger" hidden></p>
+      <div class="card-actions">
+        <button id="pick-cancel" type="button" class="text-button">取消</button>
+        <button id="pick-ok" type="submit" class="primary">使用此位置</button>
+      </div>
+    </form>
   </section>
   <script src="/app.js"></script>
 </body>

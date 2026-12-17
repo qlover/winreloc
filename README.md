@@ -1,66 +1,68 @@
 # winreloc
 
-把 Windows 用户目录里的数据目录迁到其他盘，并在原路径留下 junction。程序仍通过原来的路径访问，不用改配置。
+把 Windows 用户目录里占空间的数据目录迁到其他盘，并在原来的路径留下 junction。程序仍然从 `C:\Users\<用户名>\` 访问这些目录，不用改配置。
 
-命令行和桌面窗口做的是同一件事。扫描、空间检查、复制和 junction 放在 `@winreloc/core` 里，命令行发布时会把这份代码打进单个文件。窗口程序在 exe 里自行完成迁移，运行时不依赖 Node。
+系统盘空间不够时用它。命令行和桌面窗口做的是同一件事：先把目录复制到目标位置，核对后再删掉源目录，最后在原处接上 junction。
 
-要求 Node.js 18.15 或更高版本，系统为 Windows 10/11。
+要求 Windows 10/11。命令行还需要 Node.js 18.15 或更高版本。窗口程序是单独的 exe，运行时不需要 Node。
 
-## 目录
+## 安装
 
-```
-winreloc/
-├─ package.json              工作区脚本和包管理器版本
-├─ pnpm-workspace.yaml       把 packages/* 和 apps/* 收进同一个工作区
-├─ packages/cli/             命令行 winreloc
-│  ├─ bin/winreloc.ts        入口
-│  ├─ src/cli/               交互和参数
-│  └─ README.md              命令用法
-├─ packages/core/            扫描、复制、junction
-│  └─ src/
-└─ apps/desktop/                 桌面窗口
-   ├─ ui/                    窗口页面
-   └─ src-tauri/             窗口里的迁移实现，编译出 exe
+```bash
+npm install -g winreloc
 ```
 
-常用命令在仓库根目录执行：
+桌面窗口不从 npm 安装。拿到 `winreloc-app.exe` 后直接打开。
 
-| 命令 | 作用 |
+## 命令行
+
+不带参数时进入交互向导：扫描用户目录，按大小列出可迁移的目录，选好目标盘后开始。
+
+```bash
+winreloc
+```
+
+也可以直接指定一个目录和目标：
+
+```bash
+winreloc .ollama d:
+winreloc .ollama D:\Users\Administrator\.ollama
+winreloc AppData\Local\Programs d:
+```
+
+第一个参数是用户目录下的相对路径。第二个参数是盘符或完整路径：
+
+| 写法 | 落点 |
 | --- | --- |
-| `pnpm build` | 先构建 `@winreloc/core`，再打包命令行 |
-| `pnpm test` | 跑命令行测试 |
-| `pnpm start` | 启动命令行 |
-| `pnpm app` | 打开桌面窗口 |
+| `d:` 或 `D:\` | `D:\Users\<当前用户名>\<相对路径>` |
+| `D:\Archive\.ollama` | 就用这个路径 |
+| 省略 | 只有一个非系统盘时，迁到那个盘；有多个时必须写明 |
 
-命令参数和交互说明见 [packages/cli/README.md](packages/cli/README.md)。
+常用选项：
 
-## package.json
-
-### 仓库根目录
-
-这个包不会发布。`private` 让 npm 拒绝发布它。`packageManager` 固定为 pnpm 12.18.0，安装和 CI 都用这个版本。`engines` 要求 Node.js 18.15 及以上。`scripts` 是上面那几条命令的入口。
-
-### packages/cli
-
-这是会发布到 npm 的命令行包。
-
-| 字段 | 作用 |
+| 选项 | 作用 |
 | --- | --- |
-| `name` | 包名 `winreloc`，也是安装后的命令名 |
-| `bin` | 把命令 `winreloc` 指到 `dist/winreloc.js` |
-| `files` | 发布时只带上 `dist/winreloc.js` 和本包的 README |
-| `os` | 只允许安装在 Windows 上 |
-| `engines` | 与仓库根目录相同的 Node.js 版本要求 |
-| `scripts.build` | 用 tsup 打成单个文件 |
-| `scripts.start` | 运行刚打好的命令行 |
-| `scripts.test` | 编译测试并执行 |
+| `--dry-run` | 只打印计划，不改文件 |
+| `--yes` | 跳过确认。有多个非系统盘时仍要指定目标 |
+| `--jobs <1-4>` | 向导里同时复制的目录数，默认 2 |
+| `--lang zh\|en` | 界面语言，默认中文 |
+| `--help`、`--version` | 帮助、版本 |
 
-`@winreloc/core` 只在构建时使用，打包后的命令行不再依赖它。
+向导默认跳过 `.ssh`、`.gnupg`、`.aws`、`.azure`、`.kube`、`.docker`、`.git-credentials`、`.netrc`、`.npmrc`。直接指定这些目录时会提示它们比较敏感，部分程序会校验路径。
 
-### packages/core
+目标盘剩余空间需要大于待迁移大小的 1.1 倍。同盘移动不会腾出系统盘空间。目录内部已有的 junction 会按原样重建，不会把链接对面的内容再复制一份。
 
-`private` 为真，不发布。`main`、`types`、`exports` 告诉 Node 和 TypeScript 从 `dist` 加载编译结果。`prepare` 在安装依赖时生成文案并编译，这样命令行才能接着构建。
+开始前先退出仍占用这些目录的程序。单个目录失败不影响其余目录，关掉占用它的程序后可以单独再迁一次。
 
-### apps/desktop
+## 桌面窗口
 
-`private` 为真，窗口程序不通过 npm 发布。`scripts.dev` 在开发时打开窗口。给别人用的是编译出的 `winreloc-app.exe`。
+打开后有两种选法：
+
+- **快速迁移**：勾选当前看得到的推荐目录。
+- **手动迁移**：只迁你自己勾上的目录。
+
+窗口底部是目标位置。这里只列出非系统盘，并写明目录会落到哪里，例如选 `D:` 就是 `D:\Users\<当前用户名>\`。也可以选「其他位置」，浏览或填一个非系统盘上的目录；勾选的目录会按原来的相对路径放进去。系统盘不能作为目标。
+
+右上角可以切换中文 / English，以及浅色 / 暗色。这两项会记在本机，下次打开仍然有效。
+
+点「开始迁移」后会先列出名单。确认后才复制、核对、删除源目录并留下 junction。迁移过程中不要改源目录和目标目录，也不要关掉窗口。
